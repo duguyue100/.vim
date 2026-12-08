@@ -14,7 +14,7 @@ return {
                 vim.lsp.protocol.make_client_capabilities()
             )
             vim.lsp.config(
-                'ty',
+                'pyrefly',
                 {
                     capabilities = capabilities
                 }
