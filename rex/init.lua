@@ -24,18 +24,11 @@ rex.action{
   title = "New Tab (80/20)",
   description = "Open a tab with a large pane above a 20% pane.",
   category = "Layout",
-  run = function(ctx)
-    local res, err = rex.session.new_window{ layout = split_layout() }
-    if not res then return nil, err end
-    -- session.new_window makes the tab active on the server. Ask the client to
-    -- show that tab too; otherwise the app stays on the previous one.
-    if ctx.client_id and res.window_id then
-      rex.client.queue("session.select", {
-        session_id = ctx.session_id,
-        window_id = res.window_id,
-      })
-    end
-    return res
+  -- Known Rex bug: the app keeps showing the old tab even though the new window
+  -- becomes the active window on the server. Queued session.select + a yield is
+  -- dropped by the client, so leave this as the plain server-side new window.
+  run = function()
+    return rex.session.new_window{ layout = split_layout() }
   end,
 }
 
