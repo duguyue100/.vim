@@ -61,3 +61,16 @@ end
 
 vim.g.session_autoload = "yes"
 vim.g.session_autosave = "yes"
+
+-- Inside Rex, use OSC 52 so yanks go to the Rex app's clipboard (and pastes
+-- read from it) instead of the server's X11 clipboard.
+if vim.env.REX_BLOCK then
+  local ok, osc52 = pcall(require, "vim.ui.clipboard.osc52")
+  if ok then
+    vim.g.clipboard = {
+      name = "Rex OSC 52",
+      copy = { ["+"] = osc52.copy("+"), ["*"] = osc52.copy("*") },
+      paste = { ["+"] = osc52.paste("+"), ["*"] = osc52.paste("*") },
+    }
+  end
+end

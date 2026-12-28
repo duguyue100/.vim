@@ -46,10 +46,11 @@ rex.action{
     local block = res.block_ids and res.block_ids[1]
     if not block then return nil, "no block for the picker" end
 
-    local picker = (os.getenv("HOME") or "") .. "/.vim/rex/session-picker.sh"
+    -- $HOME is expanded by the terminal's shell on the session's host, so the
+    -- picker works when the action runs on a different machine than the session.
     rex.block.call("com.superlogical.terminal", "write", {
       block_id = block,
-      data = string.format("clear; '%s' '%s' '%s'\n", picker, ctx.session_id, res.layer_id),
+      data = string.format("clear; \"$HOME/.vim/rex/session-picker.sh\" '%s' '%s'\n", ctx.session_id, res.layer_id),
     })
     return { layer_id = res.layer_id, block_id = block }
   end,
@@ -114,7 +115,11 @@ local function vim_focused(ctx)
   local proc = rex.block.call("com.superlogical.terminal", "process", opts)
   local fg = proc and proc.foreground
   if not fg then return false end
-  local name = (fg.argv0 or fg.name or ""):gsub("^%-", "")
+  local name = fg.name
+  if not name or name == "" then
+    name = (fg.argv0 or ""):match("([^/]+)$") or ""
+  end
+  name = name:gsub("^%-", "")
   return VIM[name] == true
 end
 

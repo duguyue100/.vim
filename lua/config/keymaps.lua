@@ -23,9 +23,10 @@ local function navigate_pane(direction)
   vim.cmd("wincmd " .. pane_nav[direction].wincmd)
   if vim.fn.winnr() ~= before then return end
 
-  if vim.env.REX_SESSION then
+  if vim.env.REX_BLOCK then
+    local rex = vim.env.REX_BIN_DIR and (vim.env.REX_BIN_DIR .. "/rex") or "rex"
     pcall(vim.system, {
-      "rex", "api", "call", "-s", vim.env.REX_SESSION,
+      rex, "api", "call", "-s", vim.env.REX_BLOCK,
       "session.focus_direction",
       vim.json.encode({ direction = pane_nav[direction].rex }),
     }, { detach = true })
