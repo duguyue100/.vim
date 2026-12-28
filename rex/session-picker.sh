@@ -22,9 +22,16 @@ close_layer() {
 }
 trap close_layer EXIT INT TERM
 
+# JSON is parsed with python3 because jq is not installed everywhere.
+py() {
+  python3 -c "$1" "${2-}"
+}
+
 list_sessions() {
   "$rex" api call -s "$session" session.list 2>/dev/null |
-    jq -r '.sessions[] | "\(.label)\t\(.session_id)"'
+    py 'import json, sys
+for s in json.load(sys.stdin).get("sessions", []):
+    print("%s\t%s" % (s.get("label", ""), s["session_id"]))'
 }
 
 confirm() {
@@ -84,20 +91,26 @@ while [ -n "$rows" ]; do
   [ -z "$name" ] && break
   confirm "No session matches \"$name\". Create it?" || continue
 
-  created=$("$rex" api call session.create "$(jq -n --arg n "$name" '{
-    label: $n,
-    initial_windows: [{
-      layout: {
-        split: {
-          direction: "vertical",
-          ratio: 0.8,
-          before: { block: { flavor: "com.superlogical.terminal.shell" } },
-          after: { block: { flavor: "com.superlogical.terminal.shell" } }
-        }
+  payload=$(py 'import json, sys
+print(json.dumps({
+  "label": sys.argv[1],
+  "initial_windows": [{
+    "layout": {
+      "split": {
+        "direction": "vertical",
+        "ratio": 0.8,
+        "before": {"block": {"flavor": "com.superlogical.terminal.shell"}},
+        "after": {"block": {"flavor": "com.superlogical.terminal.shell"}}
       }
-    }]
-  }')" 2>/dev/null)
-  target=$(printf '%s' "$created" | jq -r '.session_id // empty')
+    }
+  }]
+}))' "$name")
+  created=$("$rex" api call session.create "$payload" 2>/dev/null)
+  target=$(printf '%s' "$created" | py 'import json, sys
+try:
+    print(json.load(sys.stdin).get("session_id") or "")
+except Exception:
+    pass')
   break
 done
 
@@ -105,7 +118,12 @@ done
 
 # session.select is a client action, so it needs the app's label.
 label=$("$rex" api call client.list 2>/dev/null |
-  jq -r '[.clients[] | select(.info.kind == "app") | .info.label][0] // empty')
+  py 'import json, sys
+print(next((c["info"].get("label", "") for c in json.load(sys.stdin).get("clients", [])
+            if c.get("info", {}).get("kind") == "app"), ""))')
 [ -z "$label" ] && exit 0
 
-"$rex" -C "$label" do session.select session_id="$target" >/dev/null 2>&1
+if ! message=$("$rex" -C "$label" do session.select session_id="$target" 2>&1); then
+  printf '\nCould not switch session:\n%s\n\nPress Enter to close.' "$message"
+  read -r _
+fi
