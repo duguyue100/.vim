@@ -116,31 +116,12 @@ nav_key("ctrl+j", "down")
 nav_key("ctrl+k", "up")
 nav_key("ctrl+l", "right")
 
--- Ctrl+/ as the tmux prefix, for muscle memory.
-local p = "ctrl+/>"
+-- Ctrl+/ is a prefix: ctrl+/ p opens the palette, ctrl+/ z zooms a pane.
+-- Direct ctrl+h/j/k/l still navigates panes (and splits inside vim).
+rex.bind("ctrl+/>p", "client.palette.toggle")
+rex.bind("ctrl+/>z", "pane.zoom")
 
 rex.bind("cmd+t", "new_tab_split")
-
-rex.bind(p .. "c", "new_tab_split")
-rex.bind(p .. "m", "main_layout")
-rex.bind(p .. "s", "session.switch")
-rex.bind(p .. "n", "client.tab.next")
-rex.bind(p .. "p", "client.tab.previous")
-for i = 1, 5 do
-  rex.bind(p .. tostring(i), "client.tab.goto", { index = i })
-end
-
-rex.bind(p .. "shift+5", "pane.split", { direction = "right" }) -- %
-rex.bind(p .. "shift+'", "pane.split", { direction = "down" })  -- "
-rex.bind(p .. "z", "pane.zoom")
-rex.bind(p .. "x", "pane.close")
-rex.bind(p .. "o", "pane.focus_next")
-rex.bind(p .. "space", "pane.balance")
-
-rex.bind(p .. "h", "pane.focus.left")
-rex.bind(p .. "j", "pane.focus.down")
-rex.bind(p .. "k", "pane.focus.up")
-rex.bind(p .. "l", "pane.focus.right")
 
 -- Themes live in the app, not the server, so they are imported with the CLI.
 -- Our TokyoNight lives at ~/.vim/rex/themes/tokyonight and is imported with:
