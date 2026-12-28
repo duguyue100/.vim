@@ -1,12 +1,4 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "update": "auto",
-  "mcp": {
-    "servers": {
-      "cocoindex-code": {
-        "type": "local",
-        "command": ["ccc", "mcp"],
-      },
-    },
-  },
+  "update": "auto"
 }
