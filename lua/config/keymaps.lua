@@ -78,19 +78,12 @@ map("n", "<leader>sd", "<cmd>lua require('persistence').stop()<cr>", { desc = "S
 -- map({ "n", "x" }, "<leader>oa", function() require("opencode").ask("@this: ", { submit = true }) end, { desc = "Ask opencode…" })
 map({ "n", "x" }, "<leader>oa", function() require("opencode").ask_multiline("@this: ", { submit = true }) end, { desc = "Ask opencode…" })
 map({ "n", "x" }, "<leader>os", function() require("opencode").select() end, { desc = "Execute opencode action…" })
--- Open (or re-open) the tmux opencode pane, attached to `session` if given.
--- Reuses pane 2 when it exists so the pane index stays stable.
+-- Open (or re-open) the opencode pane in the current Rex window, attached to
+-- `session` if given. Reuses the pane labelled "opencode" by replacing it so
+-- there is only one per window.
+local pane = require("config.opencode_pane")
 local function open_opencode(session)
-    local cmd = session and ("opencode --session " .. session) or "opencode"
-    local quoted = vim.fn.shellescape(cmd)
-    local script = table.concat({
-        "if tmux list-panes -F '#{pane_index}' | grep -q '^2$';",
-        "tmux respawn-pane -k -t 2 " .. quoted .. ";",
-        "else;",
-        "tmux split-window -h -t 1 -d " .. quoted .. ";",
-        "end",
-    }, " ")
-    vim.fn.system({ "fish", "-c", script })
+    pane.open(session)
 end
 
 -- Ask the server for this project's sessions, newest first.
@@ -112,7 +105,7 @@ map("n", "<leader>oc", function()
     local sec, usec = vim.uv.gettimeofday()
     _G.opencode_pending = { since = sec * 1000 + math.floor(usec / 1000) }
     open_opencode(nil)
-end, { desc = "Open opencode in tmux (new session)" })
+end, { desc = "Open opencode pane (new session)" })
 
 -- Pick an existing session; it becomes the `<leader>oa` target and the TUI
 -- re-opens attached to it. This is how you switch sessions (the TUI cannot
@@ -141,14 +134,7 @@ map("n", "<leader>ol", function()
     end)
 end, { desc = "Switch opencode session" })
 local function kill_opencode()
-    local cmd = table.concat({
-        "tmux list-panes -F '#{pane_index}' | grep -q '^2$'",
-        "&&",
-        "pane_pid=$(tmux display-message -p -t 2 '#{pane_pid}')",
-        '&& pkill -TERM -P "$pane_pid"',
-        "&& tmux kill-pane -t 2",
-    }, " ")
-    vim.fn.jobstart({ "bash", "-c", cmd }, { detach = true })
+    pane.kill()
 end
 map("n", "<leader>ok", kill_opencode, { desc = "Kill opencode pane" })
 

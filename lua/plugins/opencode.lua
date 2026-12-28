@@ -194,21 +194,7 @@ return {
         -- no id, so the first prompt after `<leader>oc` is pasted into the TUI
         -- pane and whatever session the TUI creates becomes the target. That
         -- avoids materializing an empty session just by opening `oc`.
-        local function has_opencode_pane()
-            vim.fn.system("tmux list-panes -F '#{pane_index}' | grep -q '^2$'")
-            return vim.v.shell_error == 0
-        end
-
-        local function paste_into_pane(text)
-            if not has_opencode_pane() then return false end
-            vim.fn.system({ "tmux", "set-buffer", "-b", "opencode-oa", text })
-            if vim.v.shell_error ~= 0 then return false end
-            vim.fn.system({ "tmux", "paste-buffer", "-p", "-d", "-b", "opencode-oa", "-t", "2" })
-            if vim.v.shell_error ~= 0 then return false end
-            vim.fn.system({ "tmux", "send-keys", "-t", "2", "Enter" })
-            return vim.v.shell_error == 0
-        end
-
+        local pane = require("config.opencode_pane")
         local function create_session(server)
             return server
                 :request("/api/session", "POST", { location = { directory = vim.fn.getcwd() } })
@@ -270,7 +256,7 @@ return {
                             if pending and not _G.opencode_target then
                                 _G.opencode_pending = nil
                                 local plaintext = context:render(input).output:plaintext()
-                                if paste_into_pane(plaintext) then
+                                if pane.paste(plaintext) then
                                     return adopt_tui_session(server, (pending.since or 0) - 1000)
                                         :next(function(session)
                                             _G.opencode_target = session.id
