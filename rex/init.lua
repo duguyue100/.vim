@@ -116,9 +116,30 @@ nav_key("ctrl+j", "down")
 nav_key("ctrl+k", "up")
 nav_key("ctrl+l", "right")
 
--- File browser: ctrl+/ f opens one in a split, ctrl+/ g asks for a folder
--- path and jumps the browser there (opening one if none is in the session).
+-- File browser: ctrl+/ f opens one in a split, ctrl+/ g asks for a path.
+-- A folder jumps the browser there (opening one if none is in the session);
+-- a file opens in the viewer beside it (or beside the focused pane).
 local FILES_BROWSER = "com.superlogical.fs.browser"
+
+local function expand_local_path(input, base)
+  local home = (rex.fs and rex.fs.home_dir and rex.fs.home_dir()) or os.getenv("HOME") or ""
+  if input == "~" then return home end
+  if input:sub(1, 2) == "~/" then return home .. input:sub(2) end
+  if input:sub(1, 1) ~= "/" and base and base ~= "" then
+    return base .. "/" .. input
+  end
+  return input
+end
+
+local function browser_dir(block_id)
+  local h = rex.block(block_id)
+  if not h then return nil end
+  local ok, res = pcall(function() return h:pwd{} end)
+  if not ok or type(res) ~= "table" then return nil end
+  local p = res.pwd or res.path
+  if type(p) ~= "string" then return nil end
+  return p:match("^file://[^/]*(/.*)$") or (p:sub(1, 1) == "/" and p or nil)
+end
 
 rex.action{
   name = "open_file_browser",
@@ -138,22 +159,22 @@ rex.action{
 
 rex.action{
   name = "file_browser_go_to",
-  title = "File Browser: Go to Folder…",
-  description = "Ask for a folder path and show it in the file browser.",
+  title = "File Browser: Go to Path…",
+  description = "Ask for a folder or file path: folders open in the file browser, files in the viewer.",
   category = "Files",
-  keywords = "files browser path goto cd folder",
+  keywords = "files browser path goto cd folder open image viewer",
   run = function(ctx)
-    local path, why = rex.ui.input{
-      title = "Go to folder",
-      placeholder = "~/Downloads or /absolute/path",
-      confirm = "Open folder",
+    local input, why = rex.ui.input{
+      title = "Go to folder or open file",
+      placeholder = "~/Downloads, /path/to/image.png",
+      confirm = "Go",
     }
-    if not path then
+    if not input then
       if why == "cancelled" then return end
-      error("go to folder: " .. tostring(why))
+      error("go to path: " .. tostring(why))
     end
-    path = path:match("^%s*(.-)%s*$")
-    if path == "" then return end
+    input = input:match("^%s*(.-)%s*$")
+    if input == "" then return end
 
     local blocks = rex.session.list_blocks{}
     local browser
@@ -164,28 +185,49 @@ rex.action{
       end
     end
 
-    if browser then
-      rex.session.focus_block{ block_id = browser.block_id }
-      return rex.block(browser.block_id):go_to{ path = path }
+    local base = (browser and browser_dir(browser.block_id))
+      or (rex.fs and rex.fs.home_dir and rex.fs.home_dir())
+      or os.getenv("HOME")
+    local path = expand_local_path(input, base)
+    local st = rex.fs and rex.fs.stat and rex.fs.stat(path)
+
+    if st and st.kind == "directory" then
+      if browser then
+        rex.session.focus_block{ block_id = browser.block_id }
+        return rex.block(browser.block_id):go_to{ path = path }
+      end
+      return rex.session.new_split{
+        direction = "horizontal",
+        side = "after",
+        focus = true,
+        layout = {
+          block = {
+            flavor = FILES_BROWSER,
+            label = "Files",
+            options = { working_dir = path },
+          },
+        },
+      }
     end
 
-    return rex.session.new_split{
-      direction = "horizontal",
-      side = "after",
-      focus = true,
-      layout = {
-        block = {
-          flavor = FILES_BROWSER,
-          label = "Files",
-          options = { working_dir = path },
-        },
-      },
-    }
+    if st then
+      -- A file: let the server pick the block for its type (the viewer).
+      return rex.session.open_items{
+        items = { { path = path, kind = "file" } },
+        opener = browser and browser.block_id or ctx.block_id,
+      }
+    end
+
+    if browser then
+      -- Let the browser show its own "not a folder" message.
+      return rex.block(browser.block_id):go_to{ path = path }
+    end
+    error("No such file or folder: " .. path)
   end,
 }
 
 -- Ctrl+/ is a prefix: ctrl+/ p opens the palette, ctrl+/ z zooms a pane,
--- ctrl+/ f opens the file browser, ctrl+/ g jumps it to a folder.
+-- ctrl+/ f opens the file browser, ctrl+/ g goes to a folder or opens a file.
 -- Direct ctrl+h/j/k/l still navigates panes (and splits inside vim).
 rex.bind("ctrl+/>p", "client.palette.toggle")
 rex.bind("ctrl+/>z", "pane.zoom")
