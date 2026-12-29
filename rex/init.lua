@@ -278,8 +278,10 @@ rex.bind("ctrl+/>z", "pane.zoom")
 rex.bind("ctrl+/>f", "open_file_browser")
 rex.bind("ctrl+/>g", "file_browser_go_to")
 
--- In the file browser, o opens the selected item like Enter does.
+-- In the file browser, o opens the selected item like Enter does, and
+-- space filters like / does.
 rex.bind("o", "com.superlogical.fs.open_entry")
+rex.bind("space", "com.superlogical.fs.filter")
 
 rex.bind("cmd+t", "new_tab_split")
 
