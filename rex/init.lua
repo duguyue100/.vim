@@ -116,10 +116,81 @@ nav_key("ctrl+j", "down")
 nav_key("ctrl+k", "up")
 nav_key("ctrl+l", "right")
 
--- Ctrl+/ is a prefix: ctrl+/ p opens the palette, ctrl+/ z zooms a pane.
+-- File browser: ctrl+/ f opens one in a split, ctrl+/ g asks for a folder
+-- path and jumps the browser there (opening one if none is in the session).
+local FILES_BROWSER = "com.superlogical.fs.browser"
+
+rex.action{
+  name = "open_file_browser",
+  title = "Open File Browser",
+  description = "Split the focused pane and open the file browser.",
+  category = "Layout",
+  keywords = "files browser explorer folder",
+  run = function()
+    return rex.session.new_split{
+      direction = "horizontal",
+      side = "after",
+      focus = true,
+      layout = { block = { flavor = FILES_BROWSER, label = "Files" } },
+    }
+  end,
+}
+
+rex.action{
+  name = "file_browser_go_to",
+  title = "File Browser: Go to Folder…",
+  description = "Ask for a folder path and show it in the file browser.",
+  category = "Files",
+  keywords = "files browser path goto cd folder",
+  run = function(ctx)
+    local path, why = rex.ui.input{
+      title = "Go to folder",
+      placeholder = "~/Downloads or /absolute/path",
+      confirm = "Open folder",
+    }
+    if not path then
+      if why == "cancelled" then return end
+      error("go to folder: " .. tostring(why))
+    end
+    path = path:match("^%s*(.-)%s*$")
+    if path == "" then return end
+
+    local blocks = rex.session.list_blocks{}
+    local browser
+    for _, b in ipairs((blocks and blocks.blocks) or {}) do
+      if b.flavor == FILES_BROWSER and b.placement == "placed" then
+        browser = b
+        if b.block_id == ctx.block_id then break end
+      end
+    end
+
+    if browser then
+      rex.session.focus_block{ block_id = browser.block_id }
+      return rex.block(browser.block_id):go_to{ path = path }
+    end
+
+    return rex.session.new_split{
+      direction = "horizontal",
+      side = "after",
+      focus = true,
+      layout = {
+        block = {
+          flavor = FILES_BROWSER,
+          label = "Files",
+          options = { working_dir = path },
+        },
+      },
+    }
+  end,
+}
+
+-- Ctrl+/ is a prefix: ctrl+/ p opens the palette, ctrl+/ z zooms a pane,
+-- ctrl+/ f opens the file browser, ctrl+/ g jumps it to a folder.
 -- Direct ctrl+h/j/k/l still navigates panes (and splits inside vim).
 rex.bind("ctrl+/>p", "client.palette.toggle")
 rex.bind("ctrl+/>z", "pane.zoom")
+rex.bind("ctrl+/>f", "open_file_browser")
+rex.bind("ctrl+/>g", "file_browser_go_to")
 
 rex.bind("cmd+t", "new_tab_split")
 
