@@ -165,6 +165,53 @@ local function browser_dir(block_id)
   return p:match("^file://[^/]*(/.*)$") or (p:sub(1, 1) == "/" and p or nil)
 end
 
+local function open_session_path(ctx, browser, kind, path)
+  local opener = browser and browser.block_id or ctx.block_id
+
+  if kind == "directory" then
+    if browser then
+      rex.session.focus_block{ block_id = browser.block_id }
+      return rex.block(browser.block_id):go_to{ path = path }
+    end
+    return rex.session.new_split{
+      direction = "horizontal",
+      side = "after",
+      focus = true,
+      layout = {
+        block = {
+          flavor = FILES_BROWSER,
+          label = "Files",
+          options = { working_dir = path },
+        },
+      },
+    }
+  end
+
+  if kind == "file" then
+    return rex.session.open_items{
+      items = { { path = path, kind = "file" } },
+      opener = opener,
+    }
+  end
+
+  -- Could not ask the session host what the path is (an older bundled server
+  -- may lack rex.exec.session). Open it in the viewer on the session's host;
+  -- the viewer resolves ~ itself and shows files, folders or the reason why
+  -- it can't read the path.
+  return rex.session.new_split{
+    anchor_id = opener,
+    direction = "horizontal",
+    side = "after",
+    focus = true,
+    layout = {
+      block = {
+        flavor = "com.superlogical.viewer.file",
+        options = { path = path },
+      },
+    },
+  }
+end
+
 rex.action{
   name = "open_file_browser",
   title = "Open File Browser",
@@ -221,34 +268,7 @@ rex.action{
     if not path or path == "" then path = input end
     local kind = session_kind(path)
 
-    if kind == "directory" then
-      if browser then
-        rex.session.focus_block{ block_id = browser.block_id }
-        return rex.block(browser.block_id):go_to{ path = path }
-      end
-      return rex.session.new_split{
-        direction = "horizontal",
-        side = "after",
-        focus = true,
-        layout = {
-          block = {
-            flavor = FILES_BROWSER,
-            label = "Files",
-            options = { working_dir = path },
-          },
-        },
-      }
-    end
-
-    if kind == "file" then
-      -- A file: let the server pick the block for its type (the viewer).
-      return rex.session.open_items{
-        items = { { path = path, kind = "file" } },
-        opener = browser and browser.block_id or ctx.block_id,
-      }
-    end
-
-    error("No such file or folder: " .. path)
+    return open_session_path(ctx, browser, kind, path)
   end,
 }
 
