@@ -119,16 +119,40 @@ nav_key("ctrl+l", "right")
 -- File browser: ctrl+/ f opens one in a split, ctrl+/ g asks for a path.
 -- A folder jumps the browser there (opening one if none is in the session);
 -- a file opens in the viewer beside it (or beside the focused pane).
+-- Actions on a Mac run on the Mac even for a remote session, so paths are
+-- checked on the session's host with rex.exec.session, never with rex.fs.
 local FILES_BROWSER = "com.superlogical.fs.browser"
 
-local function expand_local_path(input, base)
-  local home = (rex.fs and rex.fs.home_dir and rex.fs.home_dir()) or os.getenv("HOME") or ""
-  if input == "~" then return home end
-  if input:sub(1, 2) == "~/" then return home .. input:sub(2) end
+local function session_sh(script, arg)
+  local argv = { "sh", "-c", script, "sh" }
+  if arg then argv[#argv + 1] = arg end
+  local ok, r = pcall(rex.exec.session, argv, { timeout = 5 })
+  if not ok or not r or r.code ~= 0 then return nil end
+  return (r.output or ""):match("^%s*(.-)%s*$")
+end
+
+local function session_home()
+  return session_sh('printf %s "$HOME"')
+end
+
+local function expand_path(input, base)
+  if input == "~" then return session_home() end
+  if input:sub(1, 2) == "~/" then
+    local home = session_home()
+    return home and (home .. input:sub(2)) or nil
+  end
   if input:sub(1, 1) ~= "/" and base and base ~= "" then
     return base .. "/" .. input
   end
   return input
+end
+
+local function session_kind(path)
+  local out = session_sh(
+    'if [ -d "$1" ]; then printf directory; elif [ -e "$1" ]; then printf file; fi',
+    path)
+  if out == "directory" or out == "file" then return out end
+  return nil
 end
 
 local function browser_dir(block_id)
@@ -163,15 +187,22 @@ rex.action{
   description = "Ask for a folder or file path: folders open in the file browser, files in the viewer.",
   category = "Files",
   keywords = "files browser path goto cd folder open image viewer",
-  run = function(ctx)
-    local input, why = rex.ui.input{
-      title = "Go to folder or open file",
-      placeholder = "~/Downloads, /path/to/image.png",
-      confirm = "Go",
-    }
-    if not input then
-      if why == "cancelled" then return end
-      error("go to path: " .. tostring(why))
+  args = { path = "string?" },
+  run = function(ctx, args)
+    local input
+    if args and args.path and args.path ~= "" then
+      input = args.path
+    else
+      local why
+      input, why = rex.ui.input{
+        title = "Go to folder or open file",
+        placeholder = "~/Downloads, /path/to/image.png",
+        confirm = "Go",
+      }
+      if not input then
+        if why == "cancelled" then return end
+        error("go to path: " .. tostring(why))
+      end
     end
     input = input:match("^%s*(.-)%s*$")
     if input == "" then return end
@@ -185,13 +216,12 @@ rex.action{
       end
     end
 
-    local base = (browser and browser_dir(browser.block_id))
-      or (rex.fs and rex.fs.home_dir and rex.fs.home_dir())
-      or os.getenv("HOME")
-    local path = expand_local_path(input, base)
-    local st = rex.fs and rex.fs.stat and rex.fs.stat(path)
+    local base = (browser and browser_dir(browser.block_id)) or session_home()
+    local path = expand_path(input, base)
+    if not path or path == "" then path = input end
+    local kind = session_kind(path)
 
-    if st and st.kind == "directory" then
+    if kind == "directory" then
       if browser then
         rex.session.focus_block{ block_id = browser.block_id }
         return rex.block(browser.block_id):go_to{ path = path }
@@ -210,7 +240,7 @@ rex.action{
       }
     end
 
-    if st then
+    if kind == "file" then
       -- A file: let the server pick the block for its type (the viewer).
       return rex.session.open_items{
         items = { { path = path, kind = "file" } },
@@ -218,10 +248,6 @@ rex.action{
       }
     end
 
-    if browser then
-      -- Let the browser show its own "not a folder" message.
-      return rex.block(browser.block_id):go_to{ path = path }
-    end
     error("No such file or folder: " .. path)
   end,
 }
