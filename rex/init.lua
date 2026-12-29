@@ -120,40 +120,9 @@ nav_key("ctrl+l", "right")
 -- A folder jumps the browser there (opening one if none is in the session);
 -- a file opens in the viewer beside it (or beside the focused pane).
 -- Actions on a Mac run on the Mac even for a remote session, so paths are
--- checked on the session's host with rex.exec.session, never with rex.fs.
+-- probed with a terminal block's list_dir on the session's host.
 local FILES_BROWSER = "com.superlogical.fs.browser"
-
-local function session_sh(script, arg)
-  local argv = { "sh", "-c", script, "sh" }
-  if arg then argv[#argv + 1] = arg end
-  local ok, r = pcall(rex.exec.session, argv, { timeout = 5 })
-  if not ok or not r or r.code ~= 0 then return nil end
-  return (r.output or ""):match("^%s*(.-)%s*$")
-end
-
-local function session_home()
-  return session_sh('printf %s "$HOME"')
-end
-
-local function expand_path(input, base)
-  if input == "~" then return session_home() end
-  if input:sub(1, 2) == "~/" then
-    local home = session_home()
-    return home and (home .. input:sub(2)) or nil
-  end
-  if input:sub(1, 1) ~= "/" and base and base ~= "" then
-    return base .. "/" .. input
-  end
-  return input
-end
-
-local function session_kind(path)
-  local out = session_sh(
-    'if [ -d "$1" ]; then printf directory; elif [ -e "$1" ]; then printf file; fi',
-    path)
-  if out == "directory" or out == "file" then return out end
-  return nil
-end
+local TERMINAL = "com.superlogical.terminal"
 
 local function browser_dir(block_id)
   local h = rex.block(block_id)
@@ -163,6 +132,18 @@ local function browser_dir(block_id)
   local p = res.pwd or res.path
   if type(p) ~= "string" then return nil end
   return p:match("^file://[^/]*(/.*)$") or (p:sub(1, 1) == "/" and p or nil)
+end
+
+local function probe_path(terminal_id, path)
+  local ok, res = pcall(function()
+    return rex.block.call(TERMINAL, "list_dir", { block_id = terminal_id, path = path })
+  end)
+  if not ok or type(res) ~= "table" then return nil end
+  local abs = res.path
+  if type(abs) ~= "string" or abs == "" then abs = path end
+  if res.status == "ok" then return abs, "directory" end
+  if res.status == "not_dir" then return abs, "file" end
+  return abs, "missing"
 end
 
 local function open_session_path(ctx, browser, kind, path)
@@ -194,10 +175,12 @@ local function open_session_path(ctx, browser, kind, path)
     }
   end
 
-  -- Could not ask the session host what the path is (an older bundled server
-  -- may lack rex.exec.session). Open it in the viewer on the session's host;
-  -- the viewer resolves ~ itself and shows files, folders or the reason why
-  -- it can't read the path.
+  if kind == "missing" then
+    error("No such file or folder: " .. path)
+  end
+
+  -- No terminal block to probe with: let the viewer on the session's host
+  -- open it. It resolves ~ itself and shows the reason if it can't.
   return rex.session.new_split{
     anchor_id = opener,
     direction = "horizontal",
@@ -256,17 +239,32 @@ rex.action{
 
     local blocks = rex.session.list_blocks{}
     local browser
+    local terminal_id
     for _, b in ipairs((blocks and blocks.blocks) or {}) do
       if b.flavor == FILES_BROWSER and b.placement == "placed" then
-        browser = b
-        if b.block_id == ctx.block_id then break end
+        if not browser or b.block_id == ctx.block_id then
+          browser = b
+        end
+      elseif b.flavor == "com.superlogical.terminal.shell" and b.placement == "placed" then
+        if b.block_id == ctx.block_id then
+          terminal_id = b.block_id
+        elseif not terminal_id then
+          terminal_id = b.block_id
+        end
       end
     end
 
-    local base = (browser and browser_dir(browser.block_id)) or session_home()
-    local path = expand_path(input, base)
-    if not path or path == "" then path = input end
-    local kind = session_kind(path)
+    local path = input
+    if input:sub(1, 1) ~= "/" and input:sub(1, 1) ~= "~" then
+      local base = browser and browser_dir(browser.block_id)
+      if base and base ~= "" then path = base .. "/" .. input end
+    end
+
+    local kind
+    if terminal_id then
+      path, kind = probe_path(terminal_id, path)
+      if not path then path = input end
+    end
 
     return open_session_path(ctx, browser, kind, path)
   end,
