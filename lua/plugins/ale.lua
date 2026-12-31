@@ -21,7 +21,7 @@ return {
                 yaml = {"yamlfmt"}
             }
             vim.g.ale_linters = {
-                python = {"pyrefly", "ruff"},
+                python = {"ruff"},
                 rust = {'analyzer'},
                 go = {"gopls"},
                 typescript = {"biome", "tsserver"},

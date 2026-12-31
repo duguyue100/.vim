@@ -13,12 +13,44 @@ return {
             local capabilities = require('cmp_nvim_lsp').default_capabilities(
                 vim.lsp.protocol.make_client_capabilities()
             )
+            local function pyrefly_venv(root_dir)
+                if not root_dir then return nil end
+                local venv = vim.fs.find('.venv', {
+                    upward = true,
+                    path = root_dir,
+                    type = 'directory',
+                })[1]
+                if not venv then return nil end
+                local bin = vim.fs.joinpath(venv, 'bin', 'pyrefly')
+                if vim.fn.filereadable(bin) == 0 or vim.fn.executable(bin) == 0 then
+                    return nil
+                end
+                return venv, bin
+            end
+
             vim.lsp.config(
                 'pyrefly',
                 {
-                    capabilities = capabilities
+                    capabilities = capabilities,
+                    cmd = function(dispatchers, config)
+                        local cmd = {'pyrefly', 'lsp'}
+                        local env = nil
+                        local venv, bin = pyrefly_venv(config.root_dir)
+                        if venv then
+                            cmd[1] = bin
+                            env = {
+                                VIRTUAL_ENV = venv,
+                                PATH = vim.fs.joinpath(venv, 'bin') .. ':' .. (vim.env.PATH or ''),
+                            }
+                        end
+                        return vim.lsp.rpc.start(cmd, dispatchers, {
+                            cwd = config.root_dir,
+                            env = env,
+                        })
+                    end,
                 }
             )
+            vim.lsp.enable('pyrefly')
 
             vim.lsp.config('ts_ls', {capabilities = capabilities})
             vim.lsp.enable('ts_ls')

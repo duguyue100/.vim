@@ -52,9 +52,10 @@ map("n", "<leader>fp", "<cmd>Telescope git_files<cr>", { desc = "Git files", sil
 map("n", "<leader>fb", "<cmd>Telescope buffers<cr>", { desc = "Buffers", silent = true })
 map("n", "<leader>fh", "<cmd>Telescope help_tags<cr>", { desc = "Help tags", silent = true })
 
--- ALE
-map("n", "<leader>gd", "<cmd>ALEGoToDefinition<cr>", { desc = "Go to definition", silent = true })
-map("n", "<leader>gh", "<cmd>ALEHover<cr>", { desc = "Hover information", silent = true })
+-- LSP
+map("n", "<leader>gd", function() vim.lsp.buf.definition() end, { desc = "Go to definition", silent = true })
+map("n", "<leader>gh", function() vim.lsp.buf.hover() end, { desc = "Hover information", silent = true })
+map("n", "<leader>gs", function() vim.lsp.buf.signature_help() end, { desc = "Signature help", silent = true })
 
 -- BufferLine
 map("n", "<leader>bn", "<cmd>BufferLineCycleNext<cr>", { desc = "Next buffer", silent = true })
