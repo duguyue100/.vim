@@ -13,6 +13,12 @@ return {
             local capabilities = require('cmp_nvim_lsp').default_capabilities(
                 vim.lsp.protocol.make_client_capabilities()
             )
+            vim.diagnostic.config({
+                virtual_text = true,
+                signs = true,
+                underline = true,
+                severity_sort = true,
+            })
             local function pyrefly_venv(root_dir)
                 if not root_dir then return nil end
                 local venv = vim.fs.find('.venv', {
