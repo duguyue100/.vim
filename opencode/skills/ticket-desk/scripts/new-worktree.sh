@@ -19,7 +19,7 @@ if [[ ! "$KEY" =~ ^PE-[0-9]+$ ]]; then
 fi
 
 if [[ ! -d "$MAIN/.git" && ! -f "$MAIN/.git" ]]; then
-  echo "error: expected git repo at $MAIN (set MAIN_DIR in .agents/ticket-desk.conf)" >&2
+  echo "error: expected git repo at $MAIN (set MAIN_DIR in .ticket-desk/config)" >&2
   exit 1
 fi
 
@@ -88,7 +88,7 @@ fi
 if [[ ! -d "$DIR/.venv" ]]; then
   INSTALL_PATH="$ROOT/$INSTALL_SCRIPT"
   if [[ ! -f "$INSTALL_PATH" ]]; then
-    echo "error: missing $INSTALL_PATH (set INSTALL_SCRIPT in .agents/ticket-desk.conf)" >&2
+    echo "error: missing $INSTALL_PATH (set INSTALL_SCRIPT in .ticket-desk/config)" >&2
     exit 1
   fi
   echo "creating .venv (Python 3.12) and installing in $DIR" >&2

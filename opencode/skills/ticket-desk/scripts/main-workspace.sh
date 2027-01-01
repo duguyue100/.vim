@@ -4,8 +4,8 @@
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-BOARD="$ROOT/.agents/bookkeeping.md"
-STATE_FILE="$ROOT/.agents/.main-opencode-session"
+BOARD="$ROOT/.ticket-desk/bookkeeping.md"
+STATE_FILE="$ROOT/.ticket-desk/main-opencode-session"
 python3 "$SKILL_DIR/scripts/board.py" init
 
 SID="$(current_session)"

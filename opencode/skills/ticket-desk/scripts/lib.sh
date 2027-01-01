@@ -4,12 +4,13 @@ set -euo pipefail
 
 SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REX="${REX_BIN_DIR:+$REX_BIN_DIR/}rex"
+STATE_DIR_NAME=".ticket-desk"
 
 find_root() {
   local d="${TICKET_DESK_ROOT:-$PWD}"
   d="$(cd "$d" && pwd)"
   while true; do
-    if [[ -f "$d/.agents/ticket-desk.conf" || -f "$d/.agents/bookkeeping.md" ]]; then
+    if [[ -f "$d/$STATE_DIR_NAME/config" || -f "$d/$STATE_DIR_NAME/bookkeeping.md" ]]; then
       printf '%s' "$d"
       return 0
     fi
@@ -20,16 +21,17 @@ find_root() {
 
 ROOT="$(find_root || true)"
 if [[ -z "$ROOT" ]]; then
-  echo "error: no ticket-desk workspace here; run $SKILL_DIR/scripts/setup-workspace.sh" >&2
+  echo "error: no .ticket-desk workspace here; run $SKILL_DIR/scripts/setup-workspace.sh" >&2
   exit 1
 fi
+STATE_DIR="$ROOT/$STATE_DIR_NAME"
 
 MAIN_DIR="main"
 INSTALL_SCRIPT="install.sh"
 JIRA_BASE_URL="https://latticeflow-ai.atlassian.net/browse"
-if [[ -f "$ROOT/.agents/ticket-desk.conf" ]]; then
+if [[ -f "$STATE_DIR/config" ]]; then
   # shellcheck disable=SC1091
-  source "$ROOT/.agents/ticket-desk.conf"
+  source "$STATE_DIR/config"
 fi
 MAIN="$ROOT/$MAIN_DIR"
 

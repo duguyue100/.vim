@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepare a workspace folder for ticket-desk: .agents/bookkeeping.md + config.
+# Prepare a workspace folder for ticket-desk: .ticket-desk/bookkeeping.md + config.
 # Usage: setup-workspace.sh [--main-dir main] [--install-script install.sh] [--jira-base-url URL]
 set -euo pipefail
 
@@ -19,8 +19,9 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-mkdir -p "$ROOT/.agents"
-CONF="$ROOT/.agents/ticket-desk.conf"
+STATE_DIR="$ROOT/.ticket-desk"
+mkdir -p "$STATE_DIR"
+CONF="$STATE_DIR/config"
 if [[ ! -f "$CONF" ]]; then
   cat >"$CONF" <<EOF
 # ticket-desk workspace config
@@ -33,11 +34,11 @@ else
   echo "kept existing $CONF"
 fi
 
-if [[ ! -f "$ROOT/.agents/bookkeeping.md" ]]; then
-  "${TICKET_DESK_PYTHON:-python3}" "$SKILL_DIR/scripts/board.py" init
-  echo "created $ROOT/.agents/bookkeeping.md"
+if [[ ! -f "$STATE_DIR/bookkeeping.md" ]]; then
+  TICKET_DESK_ROOT="$ROOT" "${TICKET_DESK_PYTHON:-python3}" "$SKILL_DIR/scripts/board.py" init
+  echo "created $STATE_DIR/bookkeeping.md"
 else
-  echo "kept existing $ROOT/.agents/bookkeeping.md"
+  echo "kept existing $STATE_DIR/bookkeeping.md"
 fi
 
 status=0

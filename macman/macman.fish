@@ -375,16 +375,7 @@ end
 
 # Work
 function __m_work_main --description 'Open the workspace main tab (board + opencode)'
-    set -l dir (pwd)
-    while test "$dir" != "/"
-        if test -f "$dir/.agents/skills/ticket-desk/scripts/main-workspace.sh"
-            bash "$dir/.agents/skills/ticket-desk/scripts/main-workspace.sh"
-            return $status
-        end
-        set dir (dirname $dir)
-    end
-    echo "Not inside a ticket-desk workspace"
-    return 1
+    bash "$HOME/.vim/opencode/skills/ticket-desk/scripts/main-workspace.sh"
 end
 
 # Multiplexer (tmux)

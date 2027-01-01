@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Update .agents/bookkeeping.md atomically: parent blocks with nested subtasks."""
+"""Update .ticket-desk/bookkeeping.md atomically: parent blocks with nested subtasks."""
 from __future__ import annotations
 
 import argparse
@@ -10,8 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[4]
-DEFAULT_BOARD = ROOT / ".agents" / "bookkeeping.md"
+STATE_DIR = ".ticket-desk"
 DONE = {"DONE", "CLOSED"}
 KEY_RE = re.compile(r"^PE-\d+$")
 HEAD_RE = re.compile(r"^##\s+(PE-\d+)\s+(.*)$")
@@ -204,9 +203,18 @@ def self_test() -> int:
     return 0
 
 
+def find_root() -> Path | None:
+    env_root = os.environ.get("TICKET_DESK_ROOT")
+    start = Path(env_root).resolve() if env_root else Path.cwd()
+    for d in [start, *start.parents]:
+        if (d / STATE_DIR / "config").exists() or (d / STATE_DIR / "bookkeeping.md").exists():
+            return d
+    return None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--board", default=os.environ.get("TICKET_BOARD_FILE", str(DEFAULT_BOARD)))
+    ap.add_argument("--board", default=os.environ.get("TICKET_BOARD_FILE"))
     ap.add_argument("--self-test", action="store_true")
     sub = ap.add_subparsers(dest="cmd")
     p_set = sub.add_parser("set", help="add or update a ticket or subtask")
@@ -220,7 +228,17 @@ def main() -> int:
     args = ap.parse_args()
     if args.self_test:
         return self_test()
-    path = Path(args.board)
+    if args.board:
+        path = Path(args.board)
+    else:
+        root = find_root()
+        if root is None:
+            print(
+                f"error: no .ticket-desk folder here; run {Path(__file__).parent / 'setup-workspace.sh'}",
+                file=sys.stderr,
+            )
+            return 1
+        path = root / STATE_DIR / "bookkeeping.md"
     if args.cmd == "set":
         return cmd_set(args, path)
     if args.cmd == "list":
