@@ -22,11 +22,11 @@ end
 
 function __m_help --description 'show available commands'
     set -l arg $argv[1]
-    if test -n "$arg"; and not contains $arg general git multiplexer functions
+    if test -n "$arg"; and not contains $arg general git multiplexer functions work
         echo "'$arg' not found as a command group or command."
         return
     end
-    set -l groups general git multiplexer functions
+    set -l groups general git multiplexer functions work
     if test -n "$arg"
         set groups $arg
     end
@@ -50,6 +50,8 @@ function __m_render_group --description 'render one group table'
             set names t.div.h t.div.v t.de t.at t t.re t.ls t.rm tpx t.new twx t.rename
         case functions
             set names jpy2html jupyter
+        case work
+            set names work.main
     end
     set -l maxw 4
     for n in $names
@@ -370,6 +372,20 @@ function __m_go --description 'Open git repository in browser'
     open $url
 end
 
+
+# Work
+function __m_work_main --description 'Open the workspace main tab (board + opencode)'
+    set -l dir (pwd)
+    while test "$dir" != "/"
+        if test -f "$dir/.agents/skills/ticket-desk/scripts/main-workspace.sh"
+            bash "$dir/.agents/skills/ticket-desk/scripts/main-workspace.sh"
+            return $status
+        end
+        set dir (dirname $dir)
+    end
+    echo "Not inside a ticket-desk workspace"
+    return 1
+end
 
 # Multiplexer (tmux)
 function __m_t_div_h --description 'Split tmux pane horizontally'

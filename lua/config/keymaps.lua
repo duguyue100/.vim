@@ -139,6 +139,40 @@ local function kill_opencode()
 end
 map("n", "<leader>ok", kill_opencode, { desc = "Kill opencode pane" })
 
+-- Ticket desk: send selected ticket key(s) to the delegator opencode pane.
+local function send_tickets_to_opencode(lines)
+    local keys, seen = {}, {}
+    for _, line in ipairs(lines) do
+        for key in line:gmatch("PE%-%d+") do
+            if not seen[key] then
+                seen[key] = true
+                table.insert(keys, key)
+            end
+        end
+    end
+    if #keys == 0 then
+        vim.notify("No PE-<n> ticket key on this line", vim.log.levels.WARN, { title = "ticket-desk" })
+        return
+    end
+    local text = "start " .. table.concat(keys, " ")
+    if not require("config.opencode_pane").paste(text) then
+        vim.notify("No opencode pane found", vim.log.levels.WARN, { title = "ticket-desk" })
+    end
+end
+
+map({ "n", "x" }, "<leader>ot", function()
+    local lines
+    if vim.fn.mode():match("[vV\22]") then
+        local first, last = vim.fn.line("v"), vim.fn.line(".")
+        if first > last then first, last = last, first end
+        lines = vim.api.nvim_buf_get_lines(0, first - 1, last, false)
+        vim.cmd("normal! \27")
+    else
+        lines = { vim.api.nvim_get_current_line() }
+    end
+    send_tickets_to_opencode(lines)
+end, { desc = "Send ticket(s) to delegator opencode" })
+
 -- Competitive Programming keymap
 map("n", "<leader>ct", function()
     local path = vim.fn.expand("~/.vim/cp_templates/cpp.cpp")

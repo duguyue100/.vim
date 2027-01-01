@@ -164,7 +164,14 @@ return {
         vim.o.autoread = true
 
         -- Neovim owns the session target (`_G.opencode_target`, set by
-        -- `<leader>oc` and `<leader>ol`). The TUI cannot report which tab is
+        -- `<leader>oc` and `<leader>ol`). A ticket tab passes its opencode
+        -- session through the environment so `<leader>oa` lands in it.
+        local env_session = vim.env.OPENCODE_SESSION
+        if env_session and env_session ~= "" then
+            _G.opencode_target = env_session
+        end
+
+        -- The TUI cannot report which tab is
         -- focused, so don't guess: use the recorded target while it still
         -- exists, otherwise fall back to the newest session.
         local Server = require("opencode.server")

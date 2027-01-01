@@ -9,5 +9,9 @@
   "keybinds": {
     "agent.cycle": "tab,shift+tab",
     "prompt.autocomplete.complete": "ctrl+space"
+  },
+  "attention": {
+    "notifications": true,
+    "sound": false
   }
 }
